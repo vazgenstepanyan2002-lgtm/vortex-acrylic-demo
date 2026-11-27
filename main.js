@@ -11,12 +11,12 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 const TAU = Math.PI * 2;
 const IS_MOBILE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || window.innerWidth < 768;
 
-// Иррациональные скорости потоков -> рисунок никогда не зацикливается
+// Иррациональные скорости потоков -> рисунок никогда не повторяется циклично
 const FLOW_RATES = [1.0, 1.61803398875, 2.2360679775, 0.70710678118];
 
-// Границы динамической центральной воронки по Y (метры)
-const VORTEX_Y_MIN = 0.068;
-const VORTEX_Y_MAX = 0.664;
+// Границы динамической центральной воронки по Y (метры, 1-в-1 пропорции референса LOZO STUDIO)
+const VORTEX_Y_MIN = 0.022;
+const VORTEX_Y_MAX = 0.720;
 
 // ---------------------------------------------------------------------------
 // 1. Рендерер, сцена, камера, OrbitControls
@@ -36,12 +36,12 @@ wrap.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 
-const camera = new THREE.PerspectiveCamera(35, window.innerWidth / window.innerHeight, 0.05, 45);
-// На мобильном смещаем таргет чуть ниже, чтобы стол всегда был в свободной верхней зоне над карточкой UI!
+const camera = new THREE.PerspectiveCamera(34, window.innerWidth / window.innerHeight, 0.04, 45);
+// Галерейный ракурс чуть сверху сбоку (как на рендере LOZO STUDIO), с запасом над нижней панелью на мобильных
 const DEFAULT_CAM_POS = IS_MOBILE
-  ? new THREE.Vector3(1.52, 1.24, 1.88)
-  : new THREE.Vector3(1.48, 1.12, 1.68);
-const DEFAULT_TARGET = new THREE.Vector3(0, IS_MOBILE ? 0.25 : 0.37, 0);
+  ? new THREE.Vector3(1.18, 0.92, 1.62)
+  : new THREE.Vector3(1.14, 0.82, 1.44);
+const DEFAULT_TARGET = new THREE.Vector3(0, IS_MOBILE ? 0.27 : 0.38, 0);
 camera.position.copy(DEFAULT_CAM_POS);
 
 const controls = new OrbitControls(camera, renderer.domElement);
@@ -49,14 +49,16 @@ controls.target.copy(DEFAULT_TARGET);
 controls.enableDamping = true;
 controls.dampingFactor = 0.055;
 controls.enablePan = false;
-controls.minDistance = 0.95;
-controls.maxDistance = 4.2;
-controls.minPolarAngle = 0.14;
+controls.minDistance = 0.85;
+controls.maxDistance = 3.8;
+controls.minPolarAngle = 0.12;
 controls.maxPolarAngle = Math.PI * 0.485;
 
 // ---------------------------------------------------------------------------
-// 2. Профессиональная HDRI-студия для съёмки ПРОЗРАЧНОГО СТЕКЛА
-//    (контрастные тёмные флаги + узкие яркие софтбоксы вместо сплошного белого неба!)
+// 2. Студийная HDRI-карта для съёмки бесцветного водяного хрусталя
+//    - Боковые узкие HDR-софтбоксы рисуют серебристые рёбра спирали
+//    - Верхний свет мягкий (без слепящего пересвета плоскости столешницы в тёмной теме!)
+//    - Глубокие тёмные студийные флаги дают кристальный контраст на светло-сером фоне
 // ---------------------------------------------------------------------------
 const pmremGenerator = new THREE.PMREMGenerator(renderer);
 pmremGenerator.compileEquirectangularShader();
@@ -64,16 +66,13 @@ pmremGenerator.compileEquirectangularShader();
 function buildStudioEnvironment(darkMode) {
   const envScene = new THREE.Scene();
 
-  // Классическая фотосхема для съёмки стекла на белом фоне:
-  // сдерживаем диффузную яркость купола (без «молока»!), делаем глубокие тёмные флаги
-  // и узкие сверхъяркие HDR-софтбоксы — стекло обретает хрустальные графитовые грани и острые блики!
   const domeGeo = new THREE.SphereGeometry(18, 32, 24);
   const domeMat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     uniforms: {
-      uTop: { value: new THREE.Color(darkMode ? 0x090d14 : 0x5d6470) },
-      uMid: { value: new THREE.Color(darkMode ? 0x101622 : 0x8d9198) },
-      uBot: { value: new THREE.Color(darkMode ? 0x04060a : 0x3b3f47) },
+      uTop: { value: new THREE.Color(darkMode ? 0x090c12 : 0x676c75) },
+      uMid: { value: new THREE.Color(darkMode ? 0x111620 : 0x8f949c) },
+      uBot: { value: new THREE.Color(darkMode ? 0x05070b : 0x454952) },
     },
     vertexShader: `
       varying vec3 vDir;
@@ -108,18 +107,20 @@ function buildStudioEnvironment(darkMode) {
     envScene.add(mesh);
   };
 
-  // Глубокие чёрно-графитовые студийные флаги (negative fill) по бокам и сверху
-  addPanel(5.4, 11.0, 0x05070c, 1.0, [-5.0, 2.2, -3.4], [0, 0.4, 0]);
-  addPanel(5.4, 11.0, 0x06080d, 1.0, [5.2, 2.2, 3.2], [0, 0.4, 0]);
-  addPanel(6.2, 4.6, 0x0c1018, 1.0, [0.0, 7.6, -2.0], [0, 0.4, 0]);
-  addPanel(4.0, 9.0, 0x080b12, 1.0, [0.4, 2.0, 6.2], [0, 0.4, 0]);
+  // Глубокие чёрно-графитовые студийные флаги (negative fill) для графичности хрусталя
+  addPanel(5.4, 11.0, 0x06080d, 1.0, [-5.2, 2.2, -3.5], [0, 0.4, 0]);
+  addPanel(5.4, 11.0, 0x07090e, 1.0, [5.4, 2.2, 3.2], [0, 0.4, 0]);
+  addPanel(6.2, 5.0, 0x0b0e14, 1.0, [0.0, 7.6, 2.4], [0, 0.4, 0]);
+  addPanel(4.2, 9.0, 0x090c12, 1.0, [0.4, 2.0, 6.2], [0, 0.4, 0]);
 
-  // Узкие высококонтрастные HDR-софтбоксы — дают бритвенные блики (> 1.2 в HalfFloat для Bloom!)
-  const k = darkMode ? 1.15 : 1.0;
-  addPanel(1.05, 9.4, 0xffffff, 6.4 * k, [-6.4, 3.0, 3.0], [0, 0.4, 0]);
-  addPanel(1.15, 8.8, 0xfff8ee, 5.8 * k, [6.2, 2.8, -3.2], [0, 0.4, 0]);
-  addPanel(3.4, 0.85, 0xf2f8ff, 6.6 * k, [0.8, 6.8, 2.2], [0, 0.4, 0]);
-  addPanel(4.6, 0.72, 0xffffff, 7.2 * k, [-0.5, 3.2, -7.2], [0, 0.4, 0]);
+  // Боковые узкие серебристо-белые HDR-софтбоксы — зажигают грани спирали водоворота
+  const k = darkMode ? 0.92 : 1.0;
+  addPanel(1.0, 9.4, 0xffffff, 5.4 * k, [-6.4, 2.8, 2.6], [0, 0.38, 0]);
+  addPanel(1.1, 9.0, 0xf8fafc, 5.0 * k, [6.2, 2.6, -2.8], [0, 0.38, 0]);
+  // Деликатный верхний софтбокс смещён назад -> мягкий блик без «белого слепого пятна» на столешнице!
+  addPanel(4.2, 1.4, 0xf4f7fb, 2.5 * k, [-0.4, 7.8, -2.8], [0, 0.38, 0]);
+  // Узкий дальний контровой акцент
+  addPanel(4.4, 0.75, 0xffffff, 5.6 * k, [0.2, 2.6, -7.2], [0, 0.38, 0]);
 
   const rt = pmremGenerator.fromScene(envScene, 0.014);
   envScene.traverse((o) => {
@@ -134,25 +135,23 @@ function buildStudioEnvironment(darkMode) {
 let envRT = null;
 
 // ---------------------------------------------------------------------------
-// 3. Архитектурный интерьер галереи (видимые линии пола и стен -> мощное преломление!)
-//    + физическая контактная тень и сфокусированная оптическая каустика на полу
+// 3. Минималистичная холодная бетонная студия (как на рендере LOZO STUDIO)
+//    - Матовый светло-серый бетонный пол с микрофактурой и живой водяной каустикой
+//    - Цельный угол двух матовых стен с вертикальным стыком панелей (без торчащих пилонов!)
 // ---------------------------------------------------------------------------
 const studioGroup = new THREE.Group();
 scene.add(studioGroup);
 
 const floorUniforms = {
-  uCenter: { value: new THREE.Color(0xf0ede6) },
-  uEdge: { value: new THREE.Color(0xe2dfd7) },
-  uGrid: { value: new THREE.Color(0xbab5aa) },
-  uShadowStrength: { value: 0.24 },
-  uCausticStrength: { value: 0.55 },
+  uCenter: { value: new THREE.Color(0xdcdde0) },
+  uEdge: { value: new THREE.Color(0xcfd1d6) },
+  uShadowStrength: { value: 0.28 },
+  uCausticStrength: { value: 0.72 },
   uCausticColor: { value: new THREE.Color(0xffffff) },
   uPhases: { value: new THREE.Vector4(0, 0, 0, 0) },
   uDarkMode: { value: 0.0 },
 };
 
-// Единый шейдер пола: архитектурная плитка + мягкая тень стекла + ОСТРАЯ сфокусированная каустика!
-// Никаких наложенных плоскостей -> НОЛЬ Z-fighting зубчиков на стыке с полом и +40% FPS!
 const floorMat = new THREE.ShaderMaterial({
   uniforms: floorUniforms,
   vertexShader: `
@@ -166,7 +165,6 @@ const floorMat = new THREE.ShaderMaterial({
   fragmentShader: `
     uniform vec3 uCenter;
     uniform vec3 uEdge;
-    uniform vec3 uGrid;
     uniform float uShadowStrength;
     uniform float uCausticStrength;
     uniform vec3 uCausticColor;
@@ -174,113 +172,153 @@ const floorMat = new THREE.ShaderMaterial({
     uniform float uDarkMode;
     varying vec2 vWorldXZ;
 
+    // Лёгкий процедурный шум для благородной фактуры архитектурного микробетона
+    float hash21(vec2 p) {
+      p = fract(p * vec2(123.34, 456.21));
+      p += dot(p, p + 45.32);
+      return fract(p.x * p.y);
+    }
+
+    float noise2D(vec2 p) {
+      vec2 i = floor(p);
+      vec2 f = fract(p);
+      f = f * f * (3.0 - 2.0 * f);
+      float a = hash21(i);
+      float b = hash21(i + vec2(1.0, 0.0));
+      float c = hash21(i + vec2(0.0, 1.0));
+      float d = hash21(i + vec2(1.0, 1.0));
+      return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+    }
+
     void main() {
       float d = length(vWorldXZ);
-      vec3 base = mix(uCenter, uEdge, smoothstep(0.6, 6.8, d));
+      vec3 base = mix(uCenter, uEdge, smoothstep(0.6, 6.2, d));
 
-      // Чёткие благородные швы каменных плит — идеально показывают преломление сквозь толстый акрил!
-      vec2 tileUv = vWorldXZ * 1.45;
-      vec2 grid = abs(fract(tileUv - 0.5) - 0.5) / max(fwidth(tileUv), vec2(0.0008));
-      float line = 1.0 - min(min(grid.x, grid.y), 1.0);
-      float gridFade = 1.0 - smoothstep(2.0, 5.8, d);
-      vec3 col = mix(base, uGrid, line * 0.52 * gridFade);
+      // Деликатная фактура светлого бетонного пола + еле заметные стыки бетонных плит
+      float n1 = noise2D(vWorldXZ * 2.2) * 0.65 + noise2D(vWorldXZ * 6.8) * 0.35;
+      base *= 0.972 + n1 * 0.056;
 
-      // Тонкая контактная тень под основанием + полутень стеклянной массы (на её фоне ярче горят каустики!)
-      float baseAO = (1.0 - smoothstep(0.25, 0.37, d)) * 0.48;
-      float softShadow = (1.0 - smoothstep(0.28, 1.05, length(vWorldXZ - vec2(-0.10, -0.06)))) * uShadowStrength;
-      col *= 1.0 - clamp(baseAO + softShadow, 0.0, 0.68);
+      vec2 tileUv = vWorldXZ * 0.72;
+      vec2 grid = abs(fract(tileUv - 0.5) - 0.5) / max(fwidth(tileUv), vec2(0.001));
+      float seam = 1.0 - min(min(grid.x, grid.y), 1.0);
+      float seamFade = 1.0 - smoothstep(1.8, 5.5, d);
+      base *= 1.0 - seam * 0.065 * seamFade;
 
-      // Сфокусированные оптические нити каустики + спектральная RGB-дисперсия
-      vec2 cp = vWorldXZ - vec2(-0.05, -0.03);
+      // Мягкая тень под тонким диском основания (r ≈ 0.22) + широкая рассеянная тень от столешницы (r ≈ 0.56)
+      float baseAO = (1.0 - smoothstep(0.19, 0.27, d)) * 0.36;
+      float topShadow = (1.0 - smoothstep(0.24, 0.88, length(vWorldXZ - vec2(-0.14, -0.09)))) * uShadowStrength;
+      vec3 col = base * (1.0 - clamp(baseAO + topShadow, 0.0, 0.58));
+
+      // Сложная водяная каустика: волнистые светлые + тёмные оптические переливы вокруг основания (как на рендере!)
+      vec2 cp = vWorldXZ - vec2(-0.08, -0.05);
       float r = length(cp);
       float theta = atan(cp.y, cp.x);
-      float logR = log(r + 0.15);
-      float ring = smoothstep(0.27, 0.40, r) * (1.0 - smoothstep(0.58, 1.16, r));
+      float logR = log(r + 0.14);
+      float ring = smoothstep(0.19, 0.32, r) * (1.0 - smoothstep(0.48, 0.98, r));
 
-      // Функция острого сфокусированного луча: мягкий ореол + бритвенно-тонкая нить каустики
-      float sR1 = sin(5.0 * theta + 5.4 * logR - uPhases.x + 0.08);
-      float sR2 = sin(8.0 * theta + 7.4 * logR - uPhases.y + 0.05);
-      float sG1 = sin(5.0 * theta + 5.4 * logR - uPhases.x);
-      float sG2 = sin(8.0 * theta + 7.4 * logR - uPhases.y);
-      float sB1 = sin(5.0 * theta + 5.4 * logR - uPhases.x - 0.08);
-      float sB2 = sin(8.0 * theta + 7.4 * logR - uPhases.y - 0.05);
+      float sR1 = sin(5.0 * theta + 5.8 * logR - uPhases.x + 0.07);
+      float sR2 = sin(8.0 * theta + 7.8 * logR - uPhases.y + 0.04);
+      float sG1 = sin(5.0 * theta + 5.8 * logR - uPhases.x);
+      float sG2 = sin(8.0 * theta + 7.8 * logR - uPhases.y);
+      float sB1 = sin(5.0 * theta + 5.8 * logR - uPhases.x - 0.07);
+      float sB2 = sin(8.0 * theta + 7.8 * logR - uPhases.y - 0.04);
 
-      float sharpR = pow(1.0 - abs(0.62 * sR1 + 0.38 * sR2), 11.0);
-      float sharpG = pow(1.0 - abs(0.62 * sG1 + 0.38 * sG2), 11.0);
-      float sharpB = pow(1.0 - abs(0.62 * sB1 + 0.38 * sB2), 11.0);
+      float sharpR = pow(1.0 - abs(0.60 * sR1 + 0.40 * sR2), 10.0);
+      float sharpG = pow(1.0 - abs(0.60 * sG1 + 0.40 * sG2), 10.0);
+      float sharpB = pow(1.0 - abs(0.60 * sB1 + 0.40 * sB2), 10.0);
 
-      float softGlow = pow(clamp(0.5 + 0.32 * sG1 + 0.22 * sG2, 0.0, 1.0), 5.0) * 0.38;
-      vec3 caustics = (vec3(sharpR, sharpG, sharpB) * 0.92 + vec3(softGlow)) * ring * uCausticStrength;
+      float waveSoft = 0.5 + 0.32 * sG1 + 0.24 * sG2;
+      float causticDip = smoothstep(0.18, 0.52, waveSoft) * (1.0 - sharpG) * ring * mix(0.18, 0.06, uDarkMode);
+      col *= 1.0 - causticDip;
 
-      // В светлой студии добавляем лёгкую тёмную интерференционную кайму рядом с яркой нитью (реальный эффект оптики!)
-      float darkCausticEdge = smoothstep(0.08, 0.45, softGlow) * (1.0 - sharpG) * ring * (1.0 - uDarkMode) * 0.14;
-      col *= 1.0 - darkCausticEdge;
-
-      float darkBoost = mix(0.85, 1.42, uDarkMode);
-      col += caustics * uCausticColor * darkBoost;
+      vec3 caustics = (vec3(sharpR, sharpG, sharpB) * 0.85 + vec3(pow(clamp(waveSoft, 0.0, 1.0), 4.5) * 0.35)) * ring * uCausticStrength;
+      col += caustics * uCausticColor * mix(0.62, 1.25, uDarkMode);
 
       gl_FragColor = vec4(col, 1.0);
     }
   `,
 });
 
-const floorMesh = new THREE.Mesh(new THREE.CircleGeometry(15, 72), floorMat);
+const floorMesh = new THREE.Mesh(new THREE.CircleGeometry(14, 72), floorMat);
 floorMesh.rotation.x = -Math.PI / 2;
 floorMesh.position.y = 0.0;
 studioGroup.add(floorMesh);
 
-// Контрастная галерейная архитектура позади стола (вертикальные рельефные пилоны — шикарно преломляются сквозь акрил!)
-const galleryBackdrop = new THREE.Group();
-const galleryPillarMat = new THREE.MeshStandardMaterial({
-  color: 0xcbc7be,
-  roughness: 0.88,
-  metalness: 0.0,
-});
-const galleryAccentMat = new THREE.MeshStandardMaterial({
-  color: 0x3b3d42,
-  roughness: 0.75,
-  metalness: 0.05,
+// Цельная архитектурная бетонная циклорама с углом стен и тонкими швами панелей
+// (всегда заполняет фон целиком -> никаких обрезанных серых квадратов вверху экрана!)
+const wallUniforms = {
+  uWallA: { value: new THREE.Color(0xd5d7dc) },
+  uWallB: { value: new THREE.Color(0xc9ccd2) },
+  uSeamColor: { value: new THREE.Color(0xb1b5bd) },
+};
+
+const wallMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide,
+  uniforms: wallUniforms,
+  vertexShader: `
+    varying vec3 vWorldPos;
+    void main() {
+      vec4 wp = modelMatrix * vec4(position, 1.0);
+      vWorldPos = wp.xyz;
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }
+  `,
+  fragmentShader: `
+    uniform vec3 uWallA;
+    uniform vec3 uWallB;
+    uniform vec3 uSeamColor;
+    varying vec3 vWorldPos;
+    void main() {
+      float ang = atan(vWorldPos.x, vWorldPos.z);
+      // Мягкая имитация угла двух стен (светлее с одной стороны, чуть глубже с другой)
+      float sideMix = smoothstep(-0.35, 0.35, sin(ang + 0.85));
+      vec3 col = mix(uWallB, uWallA, sideMix);
+      // Лёгкий градиент света к полу и потолку
+      col *= 0.94 + 0.08 * smoothstep(0.0, 3.4, vWorldPos.y);
+      // Деликатные вертикальные архитектурные стыки стеновых панелей (красиво преломляются сквозь стекло!)
+      float panelPhase = abs(fract((ang + 3.14159265) / (6.2831853 / 10.0) - 0.5) - 0.5);
+      float seam = 1.0 - smoothstep(0.0, 0.006, panelPhase);
+      col = mix(col, uSeamColor, seam * 0.55);
+      // Тонкий теневой стык стены с полом (архитектурный теневой плинтус)
+      float skirt = 1.0 - smoothstep(0.0, 0.08, vWorldPos.y);
+      col *= 1.0 - skirt * 0.14;
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `,
 });
 
-for (let i = 0; i < 12; i++) {
-  const angle = (i / 12) * TAU + 0.25;
-  const dist = 4.2;
-  const isAccent = i % 3 === 0;
-  const pillar = new THREE.Mesh(
-    new THREE.BoxGeometry(isAccent ? 0.09 : 0.42, 4.0, 0.12),
-    isAccent ? galleryAccentMat : galleryPillarMat
-  );
-  pillar.position.set(Math.sin(angle) * dist, 2.0, Math.cos(angle) * dist);
-  pillar.lookAt(0, 2.0, 0);
-  galleryBackdrop.add(pillar);
-}
-studioGroup.add(galleryBackdrop);
+const wallCylinder = new THREE.Mesh(new THREE.CylinderGeometry(7.2, 7.2, 9.0, 64, 1, true), wallMat);
+wallCylinder.position.y = 4.48;
+studioGroup.add(wallCylinder);
 
 // Свет сцены
-const keyLight = new THREE.DirectionalLight(0xfffcf6, 1.8);
-keyLight.position.set(2.8, 5.4, 2.6);
+const keyLight = new THREE.DirectionalLight(0xffffff, 1.65);
+keyLight.position.set(2.6, 5.2, 2.8);
 scene.add(keyLight);
 
-const rimLight = new THREE.DirectionalLight(0xd9eeff, 1.05);
-rimLight.position.set(-3.4, 2.8, -2.8);
+const rimLight = new THREE.DirectionalLight(0xe4eeff, 1.0);
+rimLight.position.set(-3.2, 2.6, -2.8);
 scene.add(rimLight);
 
 const ambLight = new THREE.AmbientLight(0xffffff, 0.22);
 scene.add(ambLight);
 
 // ---------------------------------------------------------------------------
-// 4. Общая математика спирального потока (1-в-1 для GLSL и JS .GLB экспорта)
+// 4. Математика бесшовного спирального потока (Vortex Flow)
+//    - Сверху в раструбе: длинные плавные жидкие водяные потоки
+//    - В тонком стебле снизу: частая скрученная спираль (~45°) с масштабированием по радиусу
+//      (математически исключает самопересечение и любые артефакты-нитки!)
 // ---------------------------------------------------------------------------
 const shaderUniforms = {
   uPhases: { value: new THREE.Vector4(0, 0, 0, 0) },
-  uAmp: { value: 0.036 },
-  uTwist: { value: 5.6 },
+  uAmp: { value: 0.028 },
+  uTwist: { value: 6.2 },
   uYMin: { value: VORTEX_Y_MIN },
   uYMax: { value: VORTEX_Y_MAX },
-  uFresnelColor: { value: new THREE.Color(0xdcf2ff) },
-  uRimDarkColor: { value: new THREE.Color(0x1b2430) },
+  uFresnelColor: { value: new THREE.Color(0xf2f6fa) },
+  uRimDarkColor: { value: new THREE.Color(0x282d36) },
   uDarkMode: { value: 0.0 },
-  uDispersion: { value: 0.36 },
+  uDispersion: { value: 0.24 },
 };
 
 function smoothstepJS(edge0, edge1, x) {
@@ -290,28 +328,34 @@ function smoothstepJS(edge0, edge1, x) {
 
 function vortexDispJS(x, y, z, phases, amp, twist, yMin, yMax) {
   const yNorm = Math.max(0, Math.min(1, (y - yMin) / Math.max(yMax - yMin, 0.0001)));
-  // Плавное сведение к нулю на стыках со статичными частями
-  const endMask = smoothstepJS(0.0, 0.14, yNorm) * smoothstepJS(1.0, 0.86, yNorm);
+  // Плавное затухание на стыке с диском основания и верхней столешницей
+  const endMask = smoothstepJS(0.0, 0.08, yNorm) * smoothstepJS(1.0, 0.88, yNorm);
   if (endMask <= 0.0) return 0.0;
 
   const r = Math.hypot(x, z);
   const theta = Math.atan2(z, x);
-  const logR = Math.log(r + 0.11);
+  const logR = Math.log(r + 0.08);
 
-  // Целые числа рукавов (5, 8, 13) -> математически 0 шва в точке 2π -> 0!
-  const p1 = 5.0 * theta + twist * logR + 4.8 * yNorm - phases.x;
-  const p2 = 8.0 * theta + twist * 1.42 * logR + 7.2 * yNorm - phases.y;
-  const p3 = 13.0 * theta + twist * 1.95 * logR + 10.4 * yNorm - phases.z;
-  const envP = 2.0 * theta + 2.6 * logR + 2.4 * yNorm - phases.w;
+  // Правый винт сверху-слева вниз-направо + более частое закручивание вдоль стройного стебля
+  const stemTwist = (1.0 - yNorm) * 14.5 + twist * logR;
 
-  // Скульптурный профиль складок (выразительные гребни + плавные долины)
-  const wave1 = Math.sin(p1) + 0.26 * Math.sin(2.0 * p1);
-  const wave2 = Math.sin(p2) + 0.14 * Math.sin(2.0 * p2);
+  // Целые гармоники по theta (4, 7, 11) -> строго 0 шва на 2π -> 0
+  const p1 = 4.0 * theta + stemTwist - phases.x;
+  const p2 = 7.0 * theta + stemTwist * 1.45 - phases.y;
+  const p3 = 11.0 * theta + stemTwist * 2.05 - phases.z;
+  const envP = 2.0 * theta + 3.2 * yNorm + 2.0 * logR - phases.w;
+
+  // В верхней чаше — более плавные длинные волны; внизу на стебле — более резкие кристаллические грани
+  const crisp = 1.0 - yNorm * 0.55;
+  const wave1 = Math.sin(p1) + 0.24 * crisp * Math.sin(2.0 * p1);
+  const wave2 = Math.sin(p2) + 0.16 * crisp * Math.sin(2.0 * p2);
   const wave3 = Math.sin(p3);
-  const env = 0.76 + 0.24 * Math.sin(envP);
+  const env = 0.78 + 0.22 * Math.sin(envP);
 
-  const waistBoost = 0.78 + 0.44 * Math.sin(yNorm * Math.PI);
-  return amp * endMask * waistBoost * env * (0.58 * wave1 + 0.28 * wave2 + 0.14 * wave3);
+  // Безопасный лимит амплитуды по радиусу -> тонкий стебель никогда не самопересекается!
+  const safeAmp = Math.min(amp, r * 0.26);
+  const blend = 0.56 * wave1 + 0.29 * wave2 + 0.15 * wave3;
+  return safeAmp * endMask * env * blend;
 }
 
 const VORTEX_GLSL_HELPERS = /* glsl */ `
@@ -323,61 +367,63 @@ const VORTEX_GLSL_HELPERS = /* glsl */ `
 
   float vortexDisp(vec3 p) {
     float yNorm = clamp((p.y - uYMin) / max(uYMax - uYMin, 0.0001), 0.0, 1.0);
-    float endMask = smoothstep(0.0, 0.14, yNorm) * smoothstep(1.0, 0.86, yNorm);
+    float endMask = smoothstep(0.0, 0.08, yNorm) * smoothstep(1.0, 0.88, yNorm);
     if (endMask <= 0.0001) return 0.0;
 
     float r = length(p.xz);
     float theta = atan(p.z, p.x);
-    float logR = log(r + 0.11);
+    float logR = log(r + 0.08);
 
-    float p1 = 5.0 * theta + uTwist * logR + 4.8 * yNorm - uPhases.x;
-    float p2 = 8.0 * theta + uTwist * 1.42 * logR + 7.2 * yNorm - uPhases.y;
-    float p3 = 13.0 * theta + uTwist * 1.95 * logR + 10.4 * yNorm - uPhases.z;
-    float envP = 2.0 * theta + 2.6 * logR + 2.4 * yNorm - uPhases.w;
+    float stemTwist = (1.0 - yNorm) * 14.5 + uTwist * logR;
 
-    float wave1 = sin(p1) + 0.26 * sin(2.0 * p1);
-    float wave2 = sin(p2) + 0.14 * sin(2.0 * p2);
+    float p1 = 4.0 * theta + stemTwist - uPhases.x;
+    float p2 = 7.0 * theta + stemTwist * 1.45 - uPhases.y;
+    float p3 = 11.0 * theta + stemTwist * 2.05 - uPhases.z;
+    float envP = 2.0 * theta + 3.2 * yNorm + 2.0 * logR - uPhases.w;
+
+    float crisp = 1.0 - yNorm * 0.55;
+    float wave1 = sin(p1) + 0.24 * crisp * sin(2.0 * p1);
+    float wave2 = sin(p2) + 0.16 * crisp * sin(2.0 * p2);
     float wave3 = sin(p3);
-    float env = 0.76 + 0.24 * sin(envP);
+    float env = 0.78 + 0.22 * sin(envP);
 
-    float waistBoost = 0.78 + 0.44 * sin(yNorm * 3.14159265);
-    return uAmp * endMask * waistBoost * env * (0.58 * wave1 + 0.28 * wave2 + 0.14 * wave3);
+    float safeAmp = min(uAmp, r * 0.26);
+    float blend = 0.56 * wave1 + 0.29 * wave2 + 0.15 * wave3;
+    return safeAmp * endMask * env * blend;
   }
 `;
 
 // ---------------------------------------------------------------------------
-// 5. Материалы НАСТОЯЩЕГО ПРОЗРАЧНОГО ОПТИЧЕСКОГО АКРИЛА
-//    - Максимальная прозрачность transmission: 0.99 + ультра-гладкий roughness: 0.014
-//    - Физическое потемнение граней (TIR — Total Internal Reflection) в светлой студии
-//      + яркие хрустальные Fresnel-блики и спектральная дисперсия!
+// 5. Материалы бесцветного оптического акрила / хрусталя (3 пресета)
 // ---------------------------------------------------------------------------
 const PRESETS = {
   crystal: {
+    // Абсолютно бесцветный серебристый водяной хрусталь (1-в-1 с референсом LOZO STUDIO)
     color: 0xffffff,
-    attenuationColor: 0xcce8f8,
-    attenuationDistance: 1.55,
-    fresnelColor: 0xeaf7ff,
-    rimDarkColor: 0x1e2b38,
-    dispersion: 0.36,
+    attenuationColor: 0xeef1f5,
+    attenuationDistance: 2.2,
+    fresnelColor: 0xf6f8fb,
+    rimDarkColor: 0x2a2f38,
+    dispersion: 0.22,
     causticColor: 0xffffff,
   },
   aqua: {
     color: 0xf4fdff,
-    attenuationColor: 0x5ad4ee,
-    attenuationDistance: 0.95,
-    fresnelColor: 0xccf7ff,
-    rimDarkColor: 0x0b3a4a,
-    dispersion: 0.42,
-    causticColor: 0xbaf6ff,
+    attenuationColor: 0x62d6ef,
+    attenuationDistance: 1.05,
+    fresnelColor: 0xcff7ff,
+    rimDarkColor: 0x0e3d4d,
+    dispersion: 0.36,
+    causticColor: 0xc4f7ff,
   },
   smoked: {
-    color: 0xdde2ec,
-    attenuationColor: 0x5c6a82,
-    attenuationDistance: 0.78,
-    fresnelColor: 0xd6e4ff,
-    rimDarkColor: 0x101520,
-    dispersion: 0.28,
-    causticColor: 0xcfdcff,
+    color: 0xe0e4ec,
+    attenuationColor: 0x6d7990,
+    attenuationDistance: 0.95,
+    fresnelColor: 0xdce6fa,
+    rimDarkColor: 0x151b26,
+    dispersion: 0.22,
+    causticColor: 0xd6e1ff,
   },
 };
 
@@ -385,16 +431,16 @@ function createOpticalAcrylicMaterial({ animated = false, customKey = 'acrylic' 
   const mat = new THREE.MeshPhysicalMaterial({
     color: new THREE.Color(PRESETS.crystal.color),
     metalness: 0.0,
-    roughness: 0.008,          // Идеальная оптическая полировка без «молочного» размытия преломления!
-    transmission: 1.0,         // 100% оптического пропускания света
-    ior: 1.49,                 // Реальный IOR оптического акрила (PMMA)
-    thickness: 1.25,           // Выраженное линзовое преломление пилонов и сетки пола
+    roughness: 0.006,
+    transmission: 1.0,
+    ior: 1.49,
+    thickness: 1.15,
     attenuationColor: new THREE.Color(PRESETS.crystal.attenuationColor),
     attenuationDistance: PRESETS.crystal.attenuationDistance,
-    clearcoat: 0.18,           // Деликатная полированная плёнка без пересвета верха столешницы
+    clearcoat: 0.16,
     clearcoatRoughness: 0.015,
     specularIntensity: 1.0,
-    envMapIntensity: 0.72,     // Прозрачность доминирует над фоновым отражением, HDR-блики остаются острыми
+    envMapIntensity: 0.78,
     side: THREE.FrontSide,
   });
 
@@ -420,7 +466,7 @@ function createOpticalAcrylicMaterial({ animated = false, customKey = 'acrylic' 
         vec3 upRef = abs(baseN.y) < 0.92 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
         vec3 tanT = normalize(cross(upRef, baseN));
         vec3 bitanB = normalize(cross(baseN, tanT));
-        float eps = 0.004;
+        float eps = 0.0025;
         float d0 = vortexDisp(position);
         float dT = vortexDisp(position + eps * tanT);
         float dB = vortexDisp(position + eps * bitanB);
@@ -428,7 +474,7 @@ function createOpticalAcrylicMaterial({ animated = false, customKey = 'acrylic' 
         vec3 pT = (position + eps * tanT) + baseN * dT;
         vec3 pB = (position + eps * bitanB) + baseN * dB;
         vec3 newN = normalize(cross(pT - p0, pB - p0));
-        vVortexSlope = clamp(length(newN - baseN) * 2.4, 0.0, 1.0);
+        vVortexSlope = clamp(length(newN - baseN) * 2.1, 0.0, 1.0);
         objectNormal = newN;`
       );
 
@@ -470,70 +516,93 @@ function createOpticalAcrylicMaterial({ animated = false, customKey = 'acrylic' 
       vec3 optN = normalize(vOptViewNormal);
       vec3 optV = normalize(vOptViewDir);
       float ndotv = clamp(abs(dot(optN, optV)), 0.0, 1.0);
-      float edgeSoft = pow(1.0 - ndotv, 2.3);
-      float edgeSharp = pow(1.0 - ndotv, 5.2);
+      float edgeSoft = pow(1.0 - ndotv, 2.4);
+      float edgeSharp = pow(1.0 - ndotv, 5.4);
 
-      // 1) Светлая студия: чистые хрустальные тёмные грани полного внутреннего отражения (TIR),
-      //    НОЛЬ белой «молочной» заливки по кромке! Только лёгкий точечный блик на гребнях спирали.
-      float tirMask = clamp(edgeSoft * 0.78 + vVortexSlope * (0.24 + edgeSoft * 0.45), 0.0, 0.88);
-      vec3 lightGlass = mix(gl_FragColor.rgb, uRimDarkColor, tirMask * 0.58);
-      lightGlass += uFresnelColor * edgeSharp * vVortexSlope * 0.55;
+      // Светлая бетонная студия: чистый хрустальный TIR-контур + серебристые блики на рёбрах вихря
+      float tirMask = clamp(edgeSoft * 0.72 + vVortexSlope * (0.20 + edgeSoft * 0.44), 0.0, 0.85);
+      vec3 lightGlass = mix(gl_FragColor.rgb, uRimDarkColor, tirMask * 0.52);
+      lightGlass += uFresnelColor * (edgeSharp * 0.18 + vVortexSlope * edgeSoft * 0.42);
 
-      // 2) Тёмная галерея: благородный мягкий контур без избыточного «неонового хрома» на кромке
-      vec3 darkGlass = gl_FragColor.rgb + uFresnelColor * (edgeSoft * 0.16 + edgeSharp * 0.46 + vVortexSlope * edgeSoft * 0.36);
+      // Тёмная галерея: благородный серебристый хрусталь без пересвета плоскости столешницы
+      vec3 darkGlass = gl_FragColor.rgb + uFresnelColor * (edgeSoft * 0.14 + edgeSharp * 0.36 + vVortexSlope * edgeSoft * 0.34);
 
       gl_FragColor.rgb = mix(lightGlass, darkGlass, uDarkMode);
 
-      // 3) Тонкая призматическая дисперсия на спиральных складках и скользящих гранях
+      // Тонкая призматическая дисперсия на рёбрах водоворота
       vec3 prism = vec3(
-        pow(1.0 - ndotv, 2.6),
-        pow(1.0 - ndotv, 3.5),
-        pow(1.0 - ndotv, 4.8)
-      ) * vec3(1.14, 0.94, 1.32);
-      gl_FragColor.rgb += prism * uDispersion * (0.10 + vVortexSlope * 0.28);`
+        pow(1.0 - ndotv, 2.7),
+        pow(1.0 - ndotv, 3.6),
+        pow(1.0 - ndotv, 4.9)
+      ) * vec3(1.12, 0.96, 1.26);
+      gl_FragColor.rgb += prism * uDispersion * (0.08 + vVortexSlope * 0.24);`
     );
   };
 
   return mat;
 }
 
-const staticAcrylicMat = createOpticalAcrylicMaterial({ animated: false, customKey: 'lozo-static-v3' });
-const vortexAcrylicMat = createOpticalAcrylicMaterial({ animated: true, customKey: 'lozo-vortex-v3' });
+const staticAcrylicMat = createOpticalAcrylicMaterial({ animated: false, customKey: 'lozo-static-v4' });
+const vortexAcrylicMat = createOpticalAcrylicMaterial({ animated: true, customKey: 'lozo-vortex-v4' });
 
 // ---------------------------------------------------------------------------
-// 6. Чистая 3-компонентная модель стола (как в ТЗ дизайнера)
-//    Все стыки геометрически согласованы, дно поднято на y=0.004 -> ноль Z-fighting!
+// 6. Геометрия стола 1-в-1 с референсом LOZO STUDIO:
+//    1) Тонкая круглая столешница (R=0.50, толщина края 1.8 см)
+//    2) Стройная ножка-водоворот с плавным верхним раструбом (БЕЗ нижнего раструба!)
+//    3) Тонкий плоский прозрачный круглый диск-основание (R=0.22, толщина 1.8 см)
 // ---------------------------------------------------------------------------
 function funnelRadius(t) {
-  const topFlare = 0.445 * Math.pow(t, 2.45);
-  const botFlare = 0.148 * Math.pow(1.0 - t, 2.6);
-  const waist = 0.125;
-  return waist + topFlare + botFlare;
+  // t=0 у диска основания (r=0.042), t=1 под столешницей (r=0.235)
+  const stem = 0.042 + 0.032 * Math.pow(t, 1.35);
+  const upperBell = 0.161 * Math.pow(t, 4.6);
+  return stem + upperBell;
+}
+
+// Усредняет нормали на замкнутом шве phi=0/2π у LatheGeometry -> 100% отсутствие вертикальной нитки-шва!
+function weldLatheSeamNormals(geo, radialSegs, profilePtsCount) {
+  const norm = geo.attributes.normal;
+  const stride = profilePtsCount;
+  for (let j = 0; j < stride; j++) {
+    const idx0 = j;
+    const idxLast = radialSegs * stride + j;
+    const nx = norm.getX(idx0) + norm.getX(idxLast);
+    const ny = norm.getY(idx0) + norm.getY(idxLast);
+    const nz = norm.getZ(idx0) + norm.getZ(idxLast);
+    const len = Math.hypot(nx, ny, nz) || 1;
+    norm.setXYZ(idx0, nx / len, ny / len, nz / len);
+    norm.setXYZ(idxLast, nx / len, ny / len, nz / len);
+  }
+  norm.needsUpdate = true;
 }
 
 function buildTopTabletopGeometry() {
   const rJoin = funnelRadius(1.0);
-  // Многосегментная скруглённая фаска -> идеальный силуэт без угловатости и лесенок
+  // Тонкий изящный стеклянный диск (y: 0.720..0.740) с мягкой фаской и плавной вогнутой чашей в центре
   const pts = [
     new THREE.Vector2(rJoin, VORTEX_Y_MAX),
-    new THREE.Vector2(0.584, 0.672),
-    new THREE.Vector2(0.596, 0.680),
-    new THREE.Vector2(0.602, 0.690),
-    new THREE.Vector2(0.604, 0.702),
-    new THREE.Vector2(0.602, 0.713),
-    new THREE.Vector2(0.595, 0.721),
-    new THREE.Vector2(0.583, 0.726),
-    new THREE.Vector2(0.566, 0.728),
-    new THREE.Vector2(0.001, 0.728),
+    new THREE.Vector2(0.320, 0.721),
+    new THREE.Vector2(0.484, 0.722),
+    new THREE.Vector2(0.494, 0.724),
+    new THREE.Vector2(0.499, 0.728),
+    new THREE.Vector2(0.501, 0.731),
+    new THREE.Vector2(0.499, 0.735),
+    new THREE.Vector2(0.494, 0.739),
+    new THREE.Vector2(0.484, 0.740),
+    new THREE.Vector2(0.240, 0.740),
+    new THREE.Vector2(0.110, 0.739),
+    new THREE.Vector2(0.035, 0.738),
+    new THREE.Vector2(0.000, 0.738),
   ];
-  const geo = new THREE.LatheGeometry(pts, 144);
+  const segs = 144;
+  const geo = new THREE.LatheGeometry(pts, segs);
   geo.computeVertexNormals();
+  weldLatheSeamNormals(geo, segs, pts.length);
   return geo;
 }
 
 function buildVortexFunnelGeometry() {
   const radialSegs = IS_MOBILE ? 128 : 176;
-  const heightSegs = IS_MOBILE ? 76 : 112;
+  const heightSegs = IS_MOBILE ? 92 : 128;
   const pts = [];
   for (let i = 0; i <= heightSegs; i++) {
     const t = i / heightSegs;
@@ -543,24 +612,27 @@ function buildVortexFunnelGeometry() {
   }
   const geo = new THREE.LatheGeometry(pts, radialSegs);
   geo.computeVertexNormals();
+  weldLatheSeamNormals(geo, radialSegs, pts.length);
   return geo;
 }
 
 function buildBottomBaseGeometry() {
-  const rTop = funnelRadius(0.0);
-  // Плавная многоточечная фаска основания + подъем на y=0.005 -> идеально гладкий контакт с полом!
+  const rStem = funnelRadius(0.0);
+  // Тонкий плоский прозрачный круглый диск (R=0.22, y: 0.004..0.022) с ровной цилиндрической кромкой!
   const pts = [
-    new THREE.Vector2(0.001, 0.005),
-    new THREE.Vector2(0.268, 0.005),
-    new THREE.Vector2(0.284, 0.009),
-    new THREE.Vector2(0.293, 0.017),
-    new THREE.Vector2(0.296, 0.029),
-    new THREE.Vector2(0.293, 0.043),
-    new THREE.Vector2(0.284, 0.056),
-    new THREE.Vector2(rTop, VORTEX_Y_MIN),
+    new THREE.Vector2(0.000, 0.004),
+    new THREE.Vector2(0.214, 0.004),
+    new THREE.Vector2(0.219, 0.006),
+    new THREE.Vector2(0.221, 0.010),
+    new THREE.Vector2(0.221, 0.016),
+    new THREE.Vector2(0.219, 0.020),
+    new THREE.Vector2(0.214, 0.022),
+    new THREE.Vector2(rStem, VORTEX_Y_MIN),
   ];
-  const geo = new THREE.LatheGeometry(pts, 128);
+  const segs = 128;
+  const geo = new THREE.LatheGeometry(pts, segs);
   geo.computeVertexNormals();
+  weldLatheSeamNormals(geo, segs, pts.length);
   return geo;
 }
 
@@ -590,13 +662,13 @@ function buildDefaultTable() {
 buildDefaultTable();
 
 // ---------------------------------------------------------------------------
-// 7. Пост-обработка: мягкий Bloom на ярких бликах + лёгкая хроматическая аберрация
+// 7. Пост-обработка: 4x MSAA + HalfFloat HDR Bloom + лёгкая хроматическая аберрация
 // ---------------------------------------------------------------------------
 const ChromaticAberrationShader = {
   uniforms: {
     tDiffuse: { value: null },
-    uOffset: { value: 0.0018 },
-    uVignette: { value: 0.12 },
+    uOffset: { value: 0.0016 },
+    uVignette: { value: 0.09 },
   },
   vertexShader: `
     varying vec2 vUv;
@@ -618,13 +690,12 @@ const ChromaticAberrationShader = {
       float g = texture2D(tDiffuse, vUv).g;
       float b = texture2D(tDiffuse, vUv - shift).b;
       vec3 col = vec3(r, g, b);
-      col *= 1.0 - smoothstep(0.45, 1.18, dist) * uVignette;
+      col *= 1.0 - smoothstep(0.48, 1.18, dist) * uVignette;
       gl_FragColor = vec4(col, 1.0);
     }
   `,
 };
 
-// HDR HalfFloat + аппаратный 4x MSAA -> полностью убирает «лесенку» на кромках и ограничивает Bloom только HDR-бликами!
 const composerRT = new THREE.WebGLRenderTarget(
   window.innerWidth,
   window.innerHeight,
@@ -641,9 +712,9 @@ composer.setSize(window.innerWidth, window.innerHeight);
 const renderPass = new RenderPass(scene, camera);
 const bloomPass = new UnrealBloomPass(
   new THREE.Vector2(window.innerWidth, window.innerHeight),
-  0.18,
-  0.42,
-  1.18
+  0.14,
+  0.38,
+  1.25
 );
 const chromaPass = new ShaderPass(ChromaticAberrationShader);
 const outputPass = new OutputPass();
@@ -654,7 +725,7 @@ composer.addPass(chromaPass);
 composer.addPass(outputPass);
 
 // ---------------------------------------------------------------------------
-// 8. Темы освещения (Светлая студия / Тёмная галерея)
+// 8. Темы освещения (Светлая бетонная студия LOZO / Тёмная галерея)
 // ---------------------------------------------------------------------------
 let isDarkTheme = false;
 let fxScale = 1.0;
@@ -664,28 +735,28 @@ function applyTheme(dark) {
   document.body.classList.toggle('theme-dark', dark);
   document.getElementById('themeBtn').textContent = dark ? 'Тёмная' : 'Студия';
 
-  const bgHex = dark ? 0x0f1219 : 0xe6e3db;
+  const bgHex = dark ? 0x0e1118 : 0xd3d5da;
   scene.background = new THREE.Color(bgHex);
-  scene.fog = new THREE.Fog(bgHex, 5.5, 14.0);
+  scene.fog = new THREE.Fog(bgHex, 6.0, 14.5);
 
-  floorUniforms.uCenter.value.setHex(dark ? 0x161c26 : 0xf1eee7);
-  floorUniforms.uEdge.value.setHex(bgHex);
-  floorUniforms.uGrid.value.setHex(dark ? 0x2a3345 : 0xb3aea3);
-  floorUniforms.uShadowStrength.value = dark ? 0.45 : 0.30;
-  floorUniforms.uCausticStrength.value = dark ? 0.78 : 0.68;
+  floorUniforms.uCenter.value.setHex(dark ? 0x151a24 : 0xdcdde0);
+  floorUniforms.uEdge.value.setHex(dark ? 0x0e1118 : 0xcfd1d6);
+  floorUniforms.uShadowStrength.value = dark ? 0.42 : 0.28;
+  floorUniforms.uCausticStrength.value = dark ? 0.80 : 0.72;
   floorUniforms.uDarkMode.value = dark ? 1.0 : 0.0;
 
-  galleryPillarMat.color.setHex(dark ? 0x1b212e : 0xc5c1b7);
-  galleryAccentMat.color.setHex(dark ? 0x2f3b52 : 0x2e3138);
+  wallUniforms.uWallA.value.setHex(dark ? 0x151a24 : 0xd6d8dd);
+  wallUniforms.uWallB.value.setHex(dark ? 0x0e121a : 0xc9ccd2);
+  wallUniforms.uSeamColor.value.setHex(dark ? 0x222938 : 0xb1b5bd);
 
   shaderUniforms.uDarkMode.value = dark ? 1.0 : 0.0;
   [staticAcrylicMat, vortexAcrylicMat].forEach((m) => {
-    m.envMapIntensity = dark ? 1.05 : 0.72;
+    m.envMapIntensity = dark ? 0.92 : 0.78;
   });
 
-  bloomPass.threshold = dark ? 1.05 : 1.18;
-  bloomPass.strength = (dark ? 0.26 : 0.18) * fxScale;
-  chromaPass.uniforms.uVignette.value = dark ? 0.24 : 0.10;
+  bloomPass.threshold = dark ? 1.22 : 1.28;
+  bloomPass.strength = (dark ? 0.20 : 0.14) * fxScale;
+  chromaPass.uniforms.uVignette.value = dark ? 0.22 : 0.09;
 
   if (envRT) envRT.dispose();
   envRT = buildStudioEnvironment(dark);
@@ -695,11 +766,12 @@ function applyTheme(dark) {
 applyTheme(false);
 
 // ---------------------------------------------------------------------------
-// 9. Состояние Seed / FREEZE MOMENT (float64 точность + таймкод HH:MM:SS:MMM)
+// 9. Состояние Seed / FREEZE MOMENT — старт с фирменного 16:09:02:445!
 // ---------------------------------------------------------------------------
 let isFrozen = false;
 let flowSpeed = 0.55;
-let currentSeed = 142.845;
+// 16ч 09м 02.445с = 58142.445 секунд — сразу доказывает работу float64 без джиттера!
+let currentSeed = 58142.445;
 let lastFrameMs = performance.now();
 
 const freezePanel = document.getElementById('freezePanel');
@@ -892,7 +964,7 @@ document.getElementById('glbInput').addEventListener('change', (e) => {
       const center = new THREE.Vector3();
       box.getSize(size);
       box.getCenter(center);
-      const scale = 0.725 / Math.max(size.y, 0.001);
+      const scale = 0.735 / Math.max(size.y, 0.001);
       model.scale.setScalar(scale);
       model.position.set(-center.x * scale, -box.min.y * scale + 0.004, -center.z * scale);
 
@@ -980,8 +1052,8 @@ bindRange('rngIor', 'valIor', (v) => {
 });
 bindRange('rngFx', 'valFx', (v) => {
   fxScale = v;
-  bloomPass.strength = (isDarkTheme ? 0.26 : 0.18) * v;
-  chromaPass.uniforms.uOffset.value = 0.0018 * v;
+  bloomPass.strength = (isDarkTheme ? 0.20 : 0.14) * v;
+  chromaPass.uniforms.uOffset.value = 0.0016 * v;
 });
 
 // ---------------------------------------------------------------------------
