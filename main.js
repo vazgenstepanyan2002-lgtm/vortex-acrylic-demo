@@ -23,15 +23,15 @@ const VORTEX_Y_MAX = 0.664;
 // ---------------------------------------------------------------------------
 const wrap = document.getElementById('canvas-wrap');
 const renderer = new THREE.WebGLRenderer({
-  antialias: !IS_MOBILE,
+  antialias: true,
   powerPreference: 'high-performance',
   alpha: false,
 });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, IS_MOBILE ? 1.25 : 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, IS_MOBILE ? 1.5 : 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.04;
-renderer.transmissionResolutionScale = IS_MOBILE ? 0.5 : 0.8;
+renderer.toneMappingExposure = 1.02;
+renderer.transmissionResolutionScale = IS_MOBILE ? 0.55 : 0.85;
 wrap.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -64,14 +64,16 @@ pmremGenerator.compileEquirectangularShader();
 function buildStudioEnvironment(darkMode) {
   const envScene = new THREE.Scene();
 
-  // Средне-нейтральная сфера (не выбеленная! Чтобы стекло не выглядело молоком)
+  // Классическая фотосхема для съёмки стекла на белом фоне:
+  // сдерживаем диффузную яркость купола (без «молока»!), делаем глубокие тёмные флаги
+  // и узкие сверхъяркие HDR-софтбоксы — стекло обретает хрустальные графитовые грани и острые блики!
   const domeGeo = new THREE.SphereGeometry(18, 32, 24);
   const domeMat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     uniforms: {
-      uTop: { value: new THREE.Color(darkMode ? 0x0c1018 : 0xbec2c8) },
-      uMid: { value: new THREE.Color(darkMode ? 0x141a24 : 0xdad7cf) },
-      uBot: { value: new THREE.Color(darkMode ? 0x05070b : 0x8d8a82) },
+      uTop: { value: new THREE.Color(darkMode ? 0x090d14 : 0x5d6470) },
+      uMid: { value: new THREE.Color(darkMode ? 0x101622 : 0x8d9198) },
+      uBot: { value: new THREE.Color(darkMode ? 0x04060a : 0x3b3f47) },
     },
     vertexShader: `
       varying vec3 vDir;
@@ -106,19 +108,20 @@ function buildStudioEnvironment(darkMode) {
     envScene.add(mesh);
   };
 
-  // Глубокие тёмные студийные флаги (negative fill) — рисуют благородные графитовые грани стекла!
-  addPanel(4.6, 10.0, 0x0d1118, 1.0, [-5.4, 2.2, -3.6], [0, 0.4, 0]);
-  addPanel(4.6, 10.0, 0x0e121a, 1.0, [5.6, 2.2, 3.4], [0, 0.4, 0]);
-  addPanel(5.5, 4.2, 0x141922, 1.0, [0.0, 7.6, -2.5], [0, 0.4, 0]);
+  // Глубокие чёрно-графитовые студийные флаги (negative fill) по бокам и сверху
+  addPanel(5.4, 11.0, 0x05070c, 1.0, [-5.0, 2.2, -3.4], [0, 0.4, 0]);
+  addPanel(5.4, 11.0, 0x06080d, 1.0, [5.2, 2.2, 3.2], [0, 0.4, 0]);
+  addPanel(6.2, 4.6, 0x0c1018, 1.0, [0.0, 7.6, -2.0], [0, 0.4, 0]);
+  addPanel(4.0, 9.0, 0x080b12, 1.0, [0.4, 2.0, 6.2], [0, 0.4, 0]);
 
-  // Узкие острые HDR-софтбоксы — создают бритвенные хрустальные блики и Bloom на гранях!
-  const k = darkMode ? 1.2 : 1.0;
-  addPanel(1.3, 9.2, 0xffffff, 5.2 * k, [-6.4, 3.0, 3.2], [0, 0.4, 0]);
-  addPanel(1.4, 8.6, 0xfff8ee, 4.8 * k, [6.2, 2.8, -3.4], [0, 0.4, 0]);
-  addPanel(4.2, 1.1, 0xf2f8ff, 5.8 * k, [0.8, 6.8, 2.4], [0, 0.4, 0]);
-  addPanel(5.2, 0.9, 0xffffff, 6.0 * k, [-0.5, 3.2, -7.2], [0, 0.4, 0]);
+  // Узкие высококонтрастные HDR-софтбоксы — дают бритвенные блики (> 1.2 в HalfFloat для Bloom!)
+  const k = darkMode ? 1.15 : 1.0;
+  addPanel(1.05, 9.4, 0xffffff, 6.4 * k, [-6.4, 3.0, 3.0], [0, 0.4, 0]);
+  addPanel(1.15, 8.8, 0xfff8ee, 5.8 * k, [6.2, 2.8, -3.2], [0, 0.4, 0]);
+  addPanel(3.4, 0.85, 0xf2f8ff, 6.6 * k, [0.8, 6.8, 2.2], [0, 0.4, 0]);
+  addPanel(4.6, 0.72, 0xffffff, 7.2 * k, [-0.5, 3.2, -7.2], [0, 0.4, 0]);
 
-  const rt = pmremGenerator.fromScene(envScene, 0.018);
+  const rt = pmremGenerator.fromScene(envScene, 0.014);
   envScene.traverse((o) => {
     if (o.isMesh) {
       o.geometry.dispose();
@@ -182,25 +185,38 @@ const floorMat = new THREE.ShaderMaterial({
       float gridFade = 1.0 - smoothstep(2.0, 5.8, d);
       vec3 col = mix(base, uGrid, line * 0.52 * gridFade);
 
-      // Тонкая контактная тень прямо под базой (r <= 0.30) + мягкий ореол стеклянной тени
-      float baseAO = (1.0 - smoothstep(0.24, 0.36, d)) * 0.42;
-      float softShadow = (1.0 - smoothstep(0.28, 0.92, length(vWorldXZ - vec2(-0.08, -0.05)))) * uShadowStrength;
-      col *= 1.0 - clamp(baseAO + softShadow, 0.0, 0.65);
+      // Тонкая контактная тень под основанием + полутень стеклянной массы (на её фоне ярче горят каустики!)
+      float baseAO = (1.0 - smoothstep(0.25, 0.37, d)) * 0.48;
+      float softShadow = (1.0 - smoothstep(0.28, 1.05, length(vWorldXZ - vec2(-0.10, -0.06)))) * uShadowStrength;
+      col *= 1.0 - clamp(baseAO + softShadow, 0.0, 0.68);
 
-      // Сфокусированная оптическая каустика со спектральной окантовкой (R, G, B сдвиг фаз)
-      vec2 cp = vWorldXZ - vec2(-0.04, -0.02);
+      // Сфокусированные оптические нити каустики + спектральная RGB-дисперсия
+      vec2 cp = vWorldXZ - vec2(-0.05, -0.03);
       float r = length(cp);
       float theta = atan(cp.y, cp.x);
-      float logR = log(r + 0.16);
-      float ring = smoothstep(0.26, 0.42, r) * (1.0 - smoothstep(0.56, 1.18, r));
+      float logR = log(r + 0.15);
+      float ring = smoothstep(0.27, 0.40, r) * (1.0 - smoothstep(0.58, 1.16, r));
 
-      float cR = pow(clamp(0.5 + 0.34 * sin(5.0 * theta + 5.2 * logR - uPhases.x + 0.10) + 0.22 * sin(8.0 * theta + 7.1 * logR - uPhases.y), 0.0, 1.0), 6.5);
-      float cG = pow(clamp(0.5 + 0.34 * sin(5.0 * theta + 5.2 * logR - uPhases.x) + 0.22 * sin(8.0 * theta + 7.1 * logR - uPhases.y), 0.0, 1.0), 6.5);
-      float cB = pow(clamp(0.5 + 0.34 * sin(5.0 * theta + 5.2 * logR - uPhases.x - 0.10) + 0.22 * sin(8.0 * theta + 7.1 * logR - uPhases.y), 0.0, 1.0), 6.5);
-      vec3 caustics = vec3(cR, cG, cB) * ring * uCausticStrength;
+      // Функция острого сфокусированного луча: мягкий ореол + бритвенно-тонкая нить каустики
+      float sR1 = sin(5.0 * theta + 5.4 * logR - uPhases.x + 0.08);
+      float sR2 = sin(8.0 * theta + 7.4 * logR - uPhases.y + 0.05);
+      float sG1 = sin(5.0 * theta + 5.4 * logR - uPhases.x);
+      float sG2 = sin(8.0 * theta + 7.4 * logR - uPhases.y);
+      float sB1 = sin(5.0 * theta + 5.4 * logR - uPhases.x - 0.08);
+      float sB2 = sin(8.0 * theta + 7.4 * logR - uPhases.y - 0.05);
 
-      // В светлой студии добавляем светящиеся оптические лучи + тонкий контраст рядом с ними
-      float darkBoost = mix(0.65, 1.35, uDarkMode);
+      float sharpR = pow(1.0 - abs(0.62 * sR1 + 0.38 * sR2), 11.0);
+      float sharpG = pow(1.0 - abs(0.62 * sG1 + 0.38 * sG2), 11.0);
+      float sharpB = pow(1.0 - abs(0.62 * sB1 + 0.38 * sB2), 11.0);
+
+      float softGlow = pow(clamp(0.5 + 0.32 * sG1 + 0.22 * sG2, 0.0, 1.0), 5.0) * 0.38;
+      vec3 caustics = (vec3(sharpR, sharpG, sharpB) * 0.92 + vec3(softGlow)) * ring * uCausticStrength;
+
+      // В светлой студии добавляем лёгкую тёмную интерференционную кайму рядом с яркой нитью (реальный эффект оптики!)
+      float darkCausticEdge = smoothstep(0.08, 0.45, softGlow) * (1.0 - sharpG) * ring * (1.0 - uDarkMode) * 0.14;
+      col *= 1.0 - darkCausticEdge;
+
+      float darkBoost = mix(0.85, 1.42, uDarkMode);
       col += caustics * uCausticColor * darkBoost;
 
       gl_FragColor = vec4(col, 1.0);
@@ -369,16 +385,16 @@ function createOpticalAcrylicMaterial({ animated = false, customKey = 'acrylic' 
   const mat = new THREE.MeshPhysicalMaterial({
     color: new THREE.Color(PRESETS.crystal.color),
     metalness: 0.0,
-    roughness: 0.014,          // Кристальная оптика без мутной размывки преломления!
-    transmission: 0.99,        // 99% пропускания света -> видно линии пола и стен сквозь стол!
+    roughness: 0.008,          // Идеальная оптическая полировка без «молочного» размытия преломления!
+    transmission: 1.0,         // 100% оптического пропускания света
     ior: 1.49,                 // Реальный IOR оптического акрила (PMMA)
-    thickness: 0.85,           // Глубокая оптическая линза без мути
+    thickness: 1.25,           // Выраженное линзовое преломление пилонов и сетки пола
     attenuationColor: new THREE.Color(PRESETS.crystal.attenuationColor),
     attenuationDistance: PRESETS.crystal.attenuationDistance,
-    clearcoat: 0.35,           // Деликатный полированный лак без превращения в хром
-    clearcoatRoughness: 0.02,
+    clearcoat: 0.18,           // Деликатная полированная плёнка без пересвета верха столешницы
+    clearcoatRoughness: 0.015,
     specularIntensity: 1.0,
-    envMapIntensity: 0.88,     // Сбалансировано: видна и прозрачность, и чёткие блики!
+    envMapIntensity: 0.72,     // Прозрачность доминирует над фоновым отражением, HDR-блики остаются острыми
     side: THREE.FrontSide,
   });
 
@@ -412,7 +428,7 @@ function createOpticalAcrylicMaterial({ animated = false, customKey = 'acrylic' 
         vec3 pT = (position + eps * tanT) + baseN * dT;
         vec3 pB = (position + eps * bitanB) + baseN * dB;
         vec3 newN = normalize(cross(pT - p0, pB - p0));
-        vVortexSlope = clamp(length(newN - baseN) * 2.2, 0.0, 1.0);
+        vVortexSlope = clamp(length(newN - baseN) * 2.4, 0.0, 1.0);
         objectNormal = newN;`
       );
 
@@ -454,36 +470,35 @@ function createOpticalAcrylicMaterial({ animated = false, customKey = 'acrylic' 
       vec3 optN = normalize(vOptViewNormal);
       vec3 optV = normalize(vOptViewDir);
       float ndotv = clamp(abs(dot(optN, optV)), 0.0, 1.0);
-      float edgeSoft = pow(1.0 - ndotv, 2.2);
-      float edgeSharp = pow(1.0 - ndotv, 4.6);
+      float edgeSoft = pow(1.0 - ndotv, 2.3);
+      float edgeSharp = pow(1.0 - ndotv, 5.2);
 
-      // 1) В светлой студии физическое полное внутреннее отражение (TIR) рисует благородные
-      //    графитовые хрустальные кромки и подчёркивает складки спирали — стекло НЕ сливается с белым фоном!
-      float tirMask = clamp(edgeSoft * 0.68 + vVortexSlope * (0.28 + edgeSoft * 0.42), 0.0, 0.85);
-      vec3 lightGlass = mix(gl_FragColor.rgb, uRimDarkColor, tirMask * 0.56);
-      // Плюс узкая резкая хрустальная вспышка на самой острой кромке (для Bloom)
-      lightGlass += uFresnelColor * edgeSharp * (0.95 + vVortexSlope * 0.85);
+      // 1) Светлая студия: чистые хрустальные тёмные грани полного внутреннего отражения (TIR),
+      //    НОЛЬ белой «молочной» заливки по кромке! Только лёгкий точечный блик на гребнях спирали.
+      float tirMask = clamp(edgeSoft * 0.78 + vVortexSlope * (0.24 + edgeSoft * 0.45), 0.0, 0.88);
+      vec3 lightGlass = mix(gl_FragColor.rgb, uRimDarkColor, tirMask * 0.58);
+      lightGlass += uFresnelColor * edgeSharp * vVortexSlope * 0.55;
 
-      // 2) В тёмной галерее — чистое люминесцентное свечение граней хрусталя (без «ртутного» заливания)
-      vec3 darkGlass = gl_FragColor.rgb + uFresnelColor * (edgeSoft * 0.32 + edgeSharp * 1.15 + vVortexSlope * edgeSoft * 0.45);
+      // 2) Тёмная галерея: благородный мягкий контур без избыточного «неонового хрома» на кромке
+      vec3 darkGlass = gl_FragColor.rgb + uFresnelColor * (edgeSoft * 0.16 + edgeSharp * 0.46 + vVortexSlope * edgeSoft * 0.36);
 
       gl_FragColor.rgb = mix(lightGlass, darkGlass, uDarkMode);
 
-      // 3) Призматическая спектральная дисперсия на рёбрах спирали и гранях стекла
+      // 3) Тонкая призматическая дисперсия на спиральных складках и скользящих гранях
       vec3 prism = vec3(
-        pow(1.0 - ndotv, 2.4),
-        pow(1.0 - ndotv, 3.2),
-        pow(1.0 - ndotv, 4.5)
-      ) * vec3(1.18, 0.94, 1.38);
-      gl_FragColor.rgb += prism * uDispersion * (0.16 + vVortexSlope * 0.34);`
+        pow(1.0 - ndotv, 2.6),
+        pow(1.0 - ndotv, 3.5),
+        pow(1.0 - ndotv, 4.8)
+      ) * vec3(1.14, 0.94, 1.32);
+      gl_FragColor.rgb += prism * uDispersion * (0.10 + vVortexSlope * 0.28);`
     );
   };
 
   return mat;
 }
 
-const staticAcrylicMat = createOpticalAcrylicMaterial({ animated: false, customKey: 'lozo-static-v2' });
-const vortexAcrylicMat = createOpticalAcrylicMaterial({ animated: true, customKey: 'lozo-vortex-v2' });
+const staticAcrylicMat = createOpticalAcrylicMaterial({ animated: false, customKey: 'lozo-static-v3' });
+const vortexAcrylicMat = createOpticalAcrylicMaterial({ animated: true, customKey: 'lozo-vortex-v3' });
 
 // ---------------------------------------------------------------------------
 // 6. Чистая 3-компонентная модель стола (как в ТЗ дизайнера)
@@ -498,17 +513,20 @@ function funnelRadius(t) {
 
 function buildTopTabletopGeometry() {
   const rJoin = funnelRadius(1.0);
-  // Строго против часовой (снизу-внутри -> край -> вверх -> к оси) -> идеальные внешние нормали!
+  // Многосегментная скруглённая фаска -> идеальный силуэт без угловатости и лесенок
   const pts = [
     new THREE.Vector2(rJoin, VORTEX_Y_MAX),
-    new THREE.Vector2(0.588, 0.674),
-    new THREE.Vector2(0.602, 0.688),
-    new THREE.Vector2(0.604, 0.706),
-    new THREE.Vector2(0.594, 0.721),
-    new THREE.Vector2(0.570, 0.728),
+    new THREE.Vector2(0.584, 0.672),
+    new THREE.Vector2(0.596, 0.680),
+    new THREE.Vector2(0.602, 0.690),
+    new THREE.Vector2(0.604, 0.702),
+    new THREE.Vector2(0.602, 0.713),
+    new THREE.Vector2(0.595, 0.721),
+    new THREE.Vector2(0.583, 0.726),
+    new THREE.Vector2(0.566, 0.728),
     new THREE.Vector2(0.001, 0.728),
   ];
-  const geo = new THREE.LatheGeometry(pts, 128);
+  const geo = new THREE.LatheGeometry(pts, 144);
   geo.computeVertexNormals();
   return geo;
 }
@@ -530,16 +548,18 @@ function buildVortexFunnelGeometry() {
 
 function buildBottomBaseGeometry() {
   const rTop = funnelRadius(0.0);
-  // Поднято на y=0.004 от пола -> полностью исключает Z-fighting зубчики!
+  // Плавная многоточечная фаска основания + подъем на y=0.005 -> идеально гладкий контакт с полом!
   const pts = [
-    new THREE.Vector2(0.001, 0.004),
-    new THREE.Vector2(0.274, 0.004),
-    new THREE.Vector2(0.292, 0.014),
-    new THREE.Vector2(0.296, 0.034),
-    new THREE.Vector2(0.286, 0.054),
+    new THREE.Vector2(0.001, 0.005),
+    new THREE.Vector2(0.268, 0.005),
+    new THREE.Vector2(0.284, 0.009),
+    new THREE.Vector2(0.293, 0.017),
+    new THREE.Vector2(0.296, 0.029),
+    new THREE.Vector2(0.293, 0.043),
+    new THREE.Vector2(0.284, 0.056),
     new THREE.Vector2(rTop, VORTEX_Y_MIN),
   ];
-  const geo = new THREE.LatheGeometry(pts, 112);
+  const geo = new THREE.LatheGeometry(pts, 128);
   geo.computeVertexNormals();
   return geo;
 }
@@ -604,16 +624,26 @@ const ChromaticAberrationShader = {
   `,
 };
 
-const composer = new EffectComposer(renderer);
-composer.setPixelRatio(Math.min(window.devicePixelRatio || 1, IS_MOBILE ? 1.25 : 2));
+// HDR HalfFloat + аппаратный 4x MSAA -> полностью убирает «лесенку» на кромках и ограничивает Bloom только HDR-бликами!
+const composerRT = new THREE.WebGLRenderTarget(
+  window.innerWidth,
+  window.innerHeight,
+  {
+    type: renderer.capabilities.isWebGL2 ? THREE.HalfFloatType : THREE.UnsignedByteType,
+    samples: renderer.capabilities.isWebGL2 ? 4 : 0,
+  }
+);
+
+const composer = new EffectComposer(renderer, composerRT);
+composer.setPixelRatio(Math.min(window.devicePixelRatio || 1, IS_MOBILE ? 1.5 : 2));
 composer.setSize(window.innerWidth, window.innerHeight);
 
 const renderPass = new RenderPass(scene, camera);
 const bloomPass = new UnrealBloomPass(
   new THREE.Vector2(window.innerWidth, window.innerHeight),
-  0.22,
-  0.48,
-  0.96
+  0.18,
+  0.42,
+  1.18
 );
 const chromaPass = new ShaderPass(ChromaticAberrationShader);
 const outputPass = new OutputPass();
@@ -634,28 +664,28 @@ function applyTheme(dark) {
   document.body.classList.toggle('theme-dark', dark);
   document.getElementById('themeBtn').textContent = dark ? 'Тёмная' : 'Студия';
 
-  const bgHex = dark ? 0x0f1219 : 0xe5e2da;
+  const bgHex = dark ? 0x0f1219 : 0xe6e3db;
   scene.background = new THREE.Color(bgHex);
   scene.fog = new THREE.Fog(bgHex, 5.5, 14.0);
 
-  floorUniforms.uCenter.value.setHex(dark ? 0x161c26 : 0xf0ede6);
+  floorUniforms.uCenter.value.setHex(dark ? 0x161c26 : 0xf1eee7);
   floorUniforms.uEdge.value.setHex(bgHex);
-  floorUniforms.uGrid.value.setHex(dark ? 0x2a3345 : 0xbab5aa);
-  floorUniforms.uShadowStrength.value = dark ? 0.45 : 0.24;
-  floorUniforms.uCausticStrength.value = dark ? 0.72 : 0.55;
+  floorUniforms.uGrid.value.setHex(dark ? 0x2a3345 : 0xb3aea3);
+  floorUniforms.uShadowStrength.value = dark ? 0.45 : 0.30;
+  floorUniforms.uCausticStrength.value = dark ? 0.78 : 0.68;
   floorUniforms.uDarkMode.value = dark ? 1.0 : 0.0;
 
-  galleryPillarMat.color.setHex(dark ? 0x1b212e : 0xcbc7be);
-  galleryAccentMat.color.setHex(dark ? 0x2f3b52 : 0x3b3d42);
+  galleryPillarMat.color.setHex(dark ? 0x1b212e : 0xc5c1b7);
+  galleryAccentMat.color.setHex(dark ? 0x2f3b52 : 0x2e3138);
 
   shaderUniforms.uDarkMode.value = dark ? 1.0 : 0.0;
   [staticAcrylicMat, vortexAcrylicMat].forEach((m) => {
-    m.envMapIntensity = dark ? 1.15 : 0.88;
+    m.envMapIntensity = dark ? 1.05 : 0.72;
   });
 
-  bloomPass.threshold = dark ? 0.78 : 0.96;
-  bloomPass.strength = (dark ? 0.34 : 0.22) * fxScale;
-  chromaPass.uniforms.uVignette.value = dark ? 0.26 : 0.11;
+  bloomPass.threshold = dark ? 1.05 : 1.18;
+  bloomPass.strength = (dark ? 0.26 : 0.18) * fxScale;
+  chromaPass.uniforms.uVignette.value = dark ? 0.24 : 0.10;
 
   if (envRT) envRT.dispose();
   envRT = buildStudioEnvironment(dark);
@@ -950,7 +980,7 @@ bindRange('rngIor', 'valIor', (v) => {
 });
 bindRange('rngFx', 'valFx', (v) => {
   fxScale = v;
-  bloomPass.strength = (isDarkTheme ? 0.34 : 0.22) * v;
+  bloomPass.strength = (isDarkTheme ? 0.26 : 0.18) * v;
   chromaPass.uniforms.uOffset.value = 0.0018 * v;
 });
 
