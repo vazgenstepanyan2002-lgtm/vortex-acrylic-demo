@@ -9,11 +9,11 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg-light: #e8e5de;
-      --ink: #1a1917;
-      --ink-muted: rgba(26, 25, 23, 0.56);
-      --glass-bg: rgba(255, 255, 255, 0.62);
-      --glass-border: rgba(26, 25, 23, 0.12);
+      --bg-light: #e7e4dc;
+      --ink: #181715;
+      --ink-muted: rgba(24, 23, 21, 0.56);
+      --glass-bg: rgba(255, 255, 255, 0.66);
+      --glass-border: rgba(24, 23, 21, 0.12);
       --accent: #141413;
       --accent-inv: #f7f5f0;
       --frozen: #1d4ed8;
@@ -22,10 +22,10 @@
     body.theme-dark {
       --ink: #f2f1ed;
       --ink-muted: rgba(242, 241, 237, 0.58);
-      --glass-bg: rgba(20, 22, 28, 0.64);
+      --glass-bg: rgba(18, 21, 28, 0.68);
       --glass-border: rgba(255, 255, 255, 0.14);
       --accent: #f2f1ed;
-      --accent-inv: #111318;
+      --accent-inv: #10131a;
       --frozen: #60a5fa;
     }
 
@@ -60,50 +60,54 @@
       height: 100%;
     }
 
-    /* Шапка бренда */
     .brand-bar {
       position: fixed;
-      top: max(18px, env(safe-area-inset-top));
-      left: max(18px, env(safe-area-inset-left));
-      right: max(18px, env(safe-area-inset-right));
+      top: max(14px, env(safe-area-inset-top));
+      left: max(14px, env(safe-area-inset-left));
+      right: max(14px, env(safe-area-inset-right));
       display: flex;
       justify-content: space-between;
-      align-items: flex-start;
+      align-items: center;
+      gap: 8px;
       pointer-events: none;
       z-index: 10;
     }
 
     .brand-title {
       pointer-events: auto;
+      min-width: 0;
     }
 
     .brand-logo {
-      font-size: 13px;
+      font-size: 12.5px;
       font-weight: 600;
-      letter-spacing: 0.24em;
+      letter-spacing: 0.22em;
       text-transform: uppercase;
       color: var(--ink);
+      white-space: nowrap;
     }
 
     .brand-sub {
-      margin-top: 4px;
-      font-size: 11px;
-      letter-spacing: 0.06em;
+      margin-top: 3px;
+      font-size: 10.5px;
+      letter-spacing: 0.05em;
       color: var(--ink-muted);
     }
 
     .top-actions {
       display: flex;
-      gap: 8px;
+      align-items: center;
+      gap: 6px;
       pointer-events: auto;
+      flex-shrink: 0;
     }
 
     .pill-btn {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      height: 34px;
-      padding: 0 12px;
+      justify-content: center;
+      height: 32px;
+      padding: 0 11px;
       border-radius: 999px;
       border: 1px solid var(--glass-border);
       background: var(--glass-bg);
@@ -113,9 +117,10 @@
       font-family: inherit;
       font-size: 11px;
       font-weight: 500;
-      letter-spacing: 0.04em;
+      letter-spacing: 0.03em;
+      white-space: nowrap;
       cursor: pointer;
-      transition: transform 0.16s ease, background 0.2s ease, border-color 0.2s ease;
+      transition: transform 0.15s ease, background 0.2s ease;
     }
 
     .pill-btn:active {
@@ -125,18 +130,19 @@
     .fps-badge {
       font-family: 'JetBrains Mono', monospace;
       font-size: 10.5px;
-      opacity: 0.78;
+      padding: 0 9px;
+      opacity: 0.82;
       pointer-events: none;
     }
 
-    /* Главная карточка FREEZE MOMENT как на референсе */
+    /* Главная карточка FREEZE MOMENT */
     .freeze-panel {
       position: fixed;
       right: max(22px, env(safe-area-inset-right));
       top: 50%;
       transform: translateY(-50%);
-      width: 244px;
-      padding: 18px 18px 16px;
+      width: 248px;
+      padding: 16px 16px 14px;
       border-radius: 18px;
       border: 1px solid var(--glass-border);
       background: var(--glass-bg);
@@ -146,7 +152,7 @@
       z-index: 12;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 10px;
       transition: border-color 0.25s ease, box-shadow 0.25s ease;
     }
 
@@ -161,7 +167,7 @@
       justify-content: space-between;
       font-size: 10px;
       font-weight: 600;
-      letter-spacing: 0.18em;
+      letter-spacing: 0.16em;
       text-transform: uppercase;
       color: var(--ink-muted);
     }
@@ -188,13 +194,19 @@
       box-shadow: 0 0 8px rgba(59, 130, 246, 0.75);
     }
 
+    .time-block {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
     .timecode {
       font-family: 'JetBrains Mono', monospace;
-      font-size: 22px;
+      font-size: 21px;
       font-weight: 500;
       letter-spacing: 0.04em;
       color: var(--ink);
-      line-height: 1.15;
+      line-height: 1.1;
     }
 
     .seed-row {
@@ -203,9 +215,8 @@
       justify-content: space-between;
       gap: 8px;
       font-family: 'JetBrains Mono', monospace;
-      font-size: 11px;
+      font-size: 10.5px;
       color: var(--ink-muted);
-      padding-top: 2px;
     }
 
     .seed-val {
@@ -215,18 +226,18 @@
 
     .btn-primary {
       width: 100%;
-      height: 44px;
+      height: 42px;
       border: none;
-      border-radius: 12px;
+      border-radius: 11px;
       background: var(--accent);
       color: var(--accent-inv);
       font-family: inherit;
-      font-size: 11.5px;
+      font-size: 11px;
       font-weight: 600;
-      letter-spacing: 0.16em;
+      letter-spacing: 0.15em;
       text-transform: uppercase;
       cursor: pointer;
-      transition: transform 0.15s ease, opacity 0.2s ease, background 0.2s ease;
+      transition: transform 0.15s ease, background 0.2s ease;
     }
 
     .btn-primary:active {
@@ -241,8 +252,8 @@
     .frozen-tools {
       display: none;
       flex-direction: column;
-      gap: 8px;
-      padding-top: 4px;
+      gap: 7px;
+      padding-top: 6px;
       border-top: 1px solid var(--glass-border);
     }
 
@@ -257,35 +268,32 @@
 
     .btn-secondary {
       flex: 1;
-      height: 34px;
-      border-radius: 9px;
+      height: 32px;
+      padding: 0 8px;
+      border-radius: 8px;
       border: 1px solid var(--glass-border);
-      background: rgba(127, 127, 127, 0.08);
+      background: rgba(127, 127, 127, 0.09);
       color: var(--ink);
       font-family: inherit;
       font-size: 10.5px;
       font-weight: 500;
-      letter-spacing: 0.04em;
+      white-space: nowrap;
       cursor: pointer;
-      transition: background 0.18s ease, transform 0.14s ease;
-    }
-
-    .btn-secondary:active {
-      transform: scale(0.97);
     }
 
     .btn-export {
-      width: 100%;
-      height: 36px;
-      border-radius: 9px;
-      border: 1px solid var(--glass-border);
+      flex: 1.35;
+      height: 32px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1px solid var(--frozen);
       background: rgba(29, 78, 216, 0.12);
       color: var(--frozen);
       font-family: inherit;
       font-size: 10.5px;
       font-weight: 600;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
       cursor: pointer;
     }
 
@@ -309,25 +317,25 @@
       outline: none;
     }
 
-    /* Сворачиваемый инспектор параметров */
+    /* Сворачиваемый инспектор */
     .inspector {
       position: fixed;
-      left: max(18px, env(safe-area-inset-left));
-      bottom: max(18px, env(safe-area-inset-bottom));
-      width: 264px;
-      max-height: calc(100vh - 140px);
+      left: max(16px, env(safe-area-inset-left));
+      bottom: max(16px, env(safe-area-inset-bottom));
+      width: 268px;
+      max-height: calc(100vh - 130px);
       overflow-y: auto;
       padding: 14px 16px;
       border-radius: 16px;
       border: 1px solid var(--glass-border);
       background: var(--glass-bg);
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
-      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.08);
-      z-index: 14;
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.1);
+      z-index: 16;
       display: none;
       flex-direction: column;
-      gap: 11px;
+      gap: 10px;
     }
 
     .inspector.open {
@@ -349,9 +357,10 @@
       border: none;
       background: none;
       color: var(--ink);
-      font-size: 16px;
+      font-size: 18px;
       cursor: pointer;
-      padding: 2px 6px;
+      padding: 0 4px;
+      line-height: 1;
     }
 
     .seg-group {
@@ -373,7 +382,6 @@
       font-size: 10.5px;
       font-weight: 500;
       cursor: pointer;
-      transition: background 0.18s ease, color 0.18s ease;
     }
 
     .seg-btn.active {
@@ -384,7 +392,7 @@
     .ctrl {
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 3px;
     }
 
     .ctrl-label {
@@ -433,23 +441,22 @@
       white-space: nowrap;
     }
 
-    /* Нижний тост */
     .toast {
       position: fixed;
-      top: max(64px, calc(env(safe-area-inset-top) + 46px));
+      top: max(58px, calc(env(safe-area-inset-top) + 42px));
       left: 50%;
-      transform: translateX(-50%) translateY(-10px);
-      padding: 9px 16px;
+      transform: translateX(-50%) translateY(-8px);
+      padding: 8px 15px;
       border-radius: 999px;
       background: var(--accent);
       color: var(--accent-inv);
       font-size: 11.5px;
       font-weight: 500;
-      letter-spacing: 0.03em;
       opacity: 0;
       pointer-events: none;
-      transition: opacity 0.22s ease, transform 0.22s ease;
+      transition: opacity 0.2s ease, transform 0.2s ease;
       z-index: 30;
+      white-space: nowrap;
     }
 
     .toast.show {
@@ -457,25 +464,53 @@
       transform: translateX(-50%) translateY(0);
     }
 
-    /* Адаптация под смартфоны */
+    /* Компактная мобильная раскладка — НЕ перекрывает стол даже в FROZEN! */
     @media (max-width: 760px) {
       .brand-sub {
         display: none;
       }
 
+      .brand-logo {
+        font-size: 11.5px;
+        letter-spacing: 0.16em;
+      }
+
+      .pill-btn {
+        height: 30px;
+        padding: 0 9px;
+        font-size: 10.5px;
+      }
+
       .freeze-panel {
         top: auto;
-        right: max(14px, env(safe-area-inset-right));
-        left: max(14px, env(safe-area-inset-left));
-        bottom: max(14px, env(safe-area-inset-bottom));
+        right: max(12px, env(safe-area-inset-right));
+        left: max(12px, env(safe-area-inset-left));
+        bottom: max(12px, env(safe-area-inset-bottom));
         transform: none;
         width: auto;
-        padding: 14px 16px;
-        gap: 10px;
+        padding: 12px 14px;
+        gap: 8px;
+        border-radius: 16px;
+      }
+
+      .time-block {
+        flex-direction: row;
+        align-items: baseline;
+        justify-content: space-between;
       }
 
       .timecode {
-        font-size: 20px;
+        font-size: 18px;
+      }
+
+      .seed-row {
+        gap: 5px;
+        font-size: 10.5px;
+      }
+
+      .btn-primary {
+        height: 38px;
+        font-size: 10.5px;
       }
 
       .hint-bar {
@@ -483,11 +518,12 @@
       }
 
       .inspector {
-        left: max(14px, env(safe-area-inset-left));
-        right: max(14px, env(safe-area-inset-right));
+        left: max(12px, env(safe-area-inset-left));
+        right: max(12px, env(safe-area-inset-right));
         width: auto;
-        bottom: max(168px, calc(env(safe-area-inset-bottom) + 158px));
-        max-height: 50vh;
+        top: max(54px, calc(env(safe-area-inset-top) + 42px));
+        bottom: auto;
+        max-height: 62vh;
       }
     }
   </style>
@@ -510,7 +546,7 @@
     </div>
     <div class="top-actions">
       <div class="pill-btn fps-badge" id="fpsBadge">60 FPS</div>
-      <button class="pill-btn" id="themeBtn" type="button">Светлая студия</button>
+      <button class="pill-btn" id="themeBtn" type="button">Студия</button>
       <button class="pill-btn" id="inspToggle" type="button">Настройки</button>
     </div>
   </header>
@@ -520,23 +556,20 @@
       <span>LOZO · SEED</span>
       <span class="status-dot" id="statusText">FLOWING</span>
     </div>
-    <div class="timecode" id="timecode">00:00:00:000</div>
-    <div class="seed-row">
-      <span>SEED (float64)</span>
-      <span class="seed-val" id="seedValue">0.0000</span>
+    <div class="time-block">
+      <div class="timecode" id="timecode">00:00:00:000</div>
+      <div class="seed-row">
+        <span>SEED</span>
+        <span class="seed-val" id="seedValue">0.0000</span>
+      </div>
     </div>
     <button class="btn-primary" id="freezeBtn" type="button">FREEZE MOMENT</button>
 
     <div class="frozen-tools">
       <div class="mini-row">
-        <button class="btn-secondary" id="copySeedBtn" type="button">Копировать Seed</button>
-        <button class="btn-secondary" id="resetCamBtn" type="button">Сброс камеры</button>
+        <button class="btn-secondary" id="copySeedBtn" type="button">Копировать</button>
+        <button class="btn-export" id="exportGlbBtn" type="button">↓ Экспорт .GLB</button>
       </div>
-      <div class="seed-input-row">
-        <input class="seed-input" id="seedInput" type="number" step="0.001" placeholder="Ввести Seed..." />
-        <button class="btn-secondary" id="applySeedBtn" type="button" style="flex:0 0 74px;">Задать</button>
-      </div>
-      <button class="btn-export" id="exportGlbBtn" type="button">↓ Экспорт .GLB для производства</button>
     </div>
   </aside>
 
@@ -552,14 +585,19 @@
       <button class="seg-btn" data-preset="smoked" type="button">Дымка</button>
     </div>
 
+    <div class="seed-input-row">
+      <input class="seed-input" id="seedInput" type="text" inputmode="decimal" placeholder="Задать точный Seed..." />
+      <button class="btn-secondary" id="applySeedBtn" type="button" style="flex:0 0 68px;">Применить</button>
+    </div>
+
     <label class="ctrl">
-      <div class="ctrl-label"><span>Глубина спирали</span><span id="valAmp">0.022</span></div>
-      <input id="rngAmp" type="range" min="0.005" max="0.045" step="0.001" value="0.022" />
+      <div class="ctrl-label"><span>Глубина спирали</span><span id="valAmp">0.036</span></div>
+      <input id="rngAmp" type="range" min="0.010" max="0.060" step="0.001" value="0.036" />
     </label>
 
     <label class="ctrl">
-      <div class="ctrl-label"><span>Закрутка потока</span><span id="valTwist">4.8</span></div>
-      <input id="rngTwist" type="range" min="2.0" max="8.5" step="0.1" value="4.8" />
+      <div class="ctrl-label"><span>Закрутка потока</span><span id="valTwist">5.6</span></div>
+      <input id="rngTwist" type="range" min="2.0" max="9.5" step="0.1" value="5.6" />
     </label>
 
     <label class="ctrl">
@@ -577,6 +615,10 @@
       <input id="rngFx" type="range" min="0.0" max="2.0" step="0.05" value="1.0" />
     </label>
 
+    <div class="mini-row">
+      <button class="btn-secondary" id="resetCamBtn" type="button">Сброс камеры</button>
+    </div>
+
     <label class="glb-upload" for="glbInput">
       <span>+ Проверить свой .GLB файл</span>
       <input id="glbInput" type="file" accept=".glb,.gltf" hidden />
@@ -586,6 +628,6 @@
   <div class="hint-bar">Перетащите для вращения · Колесо / щипок для приближения</div>
   <div class="toast" id="toast"></div>
 
-  <script type="module" src="./main.js"></script>
+  <script type="module" src="./main.js?v=2"></script>
 </body>
 </html>
